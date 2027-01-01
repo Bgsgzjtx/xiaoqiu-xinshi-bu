@@ -6,8 +6,8 @@
 
 ## 在线体验
 
-- **GitHub Pages（已上线）**：<https://bgsgzjtx.github.io/xiaoqiu-xinshi-bu/>
-- **Render 静态站点**：<https://xiaoqiu-xinshi-bu.onrender.com>（在 Render 创建服务后生效；若创建时改了服务名，以 Render 控制台显示的地址为准）
+- **Render 静态站点（主地址，已上线）**：<https://xiaoqiu-xinshi-bu.onrender.com>
+- **GitHub Pages（备用地址，已上线）**：<https://bgsgzjtx.github.io/xiaoqiu-xinshi-bu/>
 
 两个地址打开的都是本仓库 `main` 分支的同一份文件：
 
