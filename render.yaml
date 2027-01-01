@@ -1,0 +1,10 @@
+# Render Blueprint —— 小球心事簿 · 网页版（纯静态站点，无后端）
+# 用法：Render 控制台 New + → Blueprint → 选择本仓库 → Apply
+services:
+  - type: web
+    name: xiaoqiu-xinshi-bu
+    runtime: static
+    # 纯 HTML/CSS/JS，没有构建步骤，用 true 占位
+    buildCommand: 'true'
+    # 站点文件就在仓库根目录（index.html、心理应用/、only地球任务簿-环游谜境/）
+    staticPublishPath: .

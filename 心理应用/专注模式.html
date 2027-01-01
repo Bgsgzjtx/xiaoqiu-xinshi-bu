@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>专注模式 · 番茄钟与治愈小森林</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;font-family:"Microsoft YaHei","PingFang SC","Hiragino Sans GB",sans-serif;color:#39516b;
+  background:radial-gradient(900px 620px at 82% 18%,#eaf6ff 0%,rgba(234,246,255,0) 62%),
+             radial-gradient(820px 560px at 12% 88%,#e8f7ee 0%,rgba(232,247,238,0) 60%),
+             linear-gradient(160deg,#f7fbff 0%,#eef8f1 100%);
+}
+.topbar{
+  position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  padding:12px 24px;background:rgba(255,255,255,.82);backdrop-filter:blur(12px);border-bottom:1px solid #e2edf7;
+}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;color:#2f5443}
+.brand-tag{font-size:12px;padding:2px 9px;border-radius:999px;background:#e4f5ea;color:#2b7a52;font-weight:600}
+.nav-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pill{
+  border:1px solid #d5e5f5;background:#fff;color:#4a6887;padding:7px 14px;border-radius:999px;
+  text-decoration:none;font-size:13px;cursor:pointer;transition:all .2s;display:inline-flex;align-items:center;gap:5px;font-family:inherit;
+}
+.pill:hover{background:#eef6ff;border-color:#a5c7eb}
+.pill.primary{background:linear-gradient(135deg,#4ea87a,#388e63);color:#fff;border-color:transparent;font-weight:600}
+.pill.primary:hover{filter:brightness(1.06)}
+
+.wrap{max-width:1060px;margin:0 auto;padding:24px 20px 44px;display:grid;grid-template-columns:1.15fr .85fr;gap:20px;align-items:start}
+@media (max-width:820px){.wrap{grid-template-columns:1fr}}
+.card{
+  background:rgba(255,255,255,.9);border:1.5px solid #dcebe2;border-radius:24px;padding:22px;
+  box-shadow:0 14px 32px rgba(65,105,85,.08);
+}
+.timer-card{text-align:center}
+.task-input{
+  width:100%;max-width:340px;border:1.5px solid #d6e7dd;border-radius:999px;padding:9px 16px;
+  font-size:14px;color:#355246;text-align:center;outline:none;background:#fbfffd;font-family:inherit;margin-bottom:16px;
+}
+.task-input:focus{border-color:#68b38b;box-shadow:0 0 0 3px rgba(104,179,139,.16)}
+.presets{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.preset-btn{
+  border:1px solid #d5e6dc;background:#fff;color:#4a6a5b;padding:6px 13px;border-radius:999px;
+  font-size:12.5px;cursor:pointer;font-family:inherit;transition:all .15s;
+}
+.preset-btn.on{background:#3e9468;color:#fff;border-color:#3e9468;font-weight:600}
+
+.ring-wrap{position:relative;width:248px;height:248px;margin:0 auto 14px;display:flex;align-items:center;justify-content:center}
+.ring-svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.ring-bg{fill:none;stroke:#e6f2eb;stroke-width:10}
+.ring-fg{fill:none;stroke:#47a474;stroke-width:10;stroke-linecap:round;transition:stroke-dashoffset .5s linear}
+.tree-stage{display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:2}
+.tree-emoji{font-size:66px;line-height:1.1;transition:transform .4s ease}
+.time-text{font-size:36px;font-weight:700;color:#2c4a3d;letter-spacing:.04em;margin-top:4px;font-variant-numeric:tabular-nums}
+.stage-hint{font-size:13px;color:#607d70;margin-bottom:16px}
+.timer-btns{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+
+.side-col{display:flex;flex-direction:column;gap:18px}
+.noise-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 12px}
+.noise-btn{
+  border:1.5px solid #dce9e2;background:#fff;color:#476356;padding:10px;border-radius:14px;
+  font-size:13.5px;cursor:pointer;font-family:inherit;transition:all .15s;
+}
+.noise-btn.on{background:#e7f6ee;border-color:#53aa7d;color:#266646;font-weight:600}
+.vol-row{display:flex;align-items:center;gap:10px;font-size:12.5px;color:#627d70}
+.vol-row input{flex:1;accent-color:#47a474}
+
+.forest-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.f-stat{background:#f5fbf7;border:1px solid #dfeee5;border-radius:14px;padding:10px;text-align:center}
+.f-stat b{display:block;font-size:20px;color:#2f6f4e}
+.f-stat span{font-size:11.5px;color:#688276}
+.forest-grid{
+  min-height:110px;background:linear-gradient(180deg,#f5fbf7,#e7f4ec);border:1px solid #d9ebe0;
+  border-radius:16px;padding:12px;display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start;
+}
+.tree-item{
+  background:#fff;border:1px solid #dcebe2;border-radius:12px;padding:6px 10px;font-size:12.5px;
+  display:inline-flex;align-items:center;gap:5px;color:#3d5c4e;box-shadow:0 3px 8px rgba(60,100,80,.06);
+}
+.pet-cheer{
+  display:flex;align-items:center;gap:12px;background:linear-gradient(135deg,#fffdf5,#eef8ff);
+  border:1.5px solid #e1ebf5;border-radius:18px;padding:14px;font-size:13px;color:#48617a;line-height:1.6;
+}
+html{background:#e1f1ee}
+body{background:linear-gradient(120deg,#f4fbff88,#edffd755),url(assets/meadow.webp) center/cover fixed;min-height:100dvh}
+.topbar{background:#fffffff2}
+.wrap{padding-top:clamp(24px,6vh,80px)}
+.card{box-shadow:0 12px 28px #17496b22;border:1px solid white;background:#ffffffef;backdrop-filter:blur(14px)}
+.pet-cheer{background:#f6fff1f7}
+.pet-cheer img{width:64px;height:78px;object-fit:cover}
+.custom{display:flex;align-items:center;gap:10px;justify-content:center;color:#526c61;font-size:14px;margin-bottom:18px}
+.custom input{width:68px;border:1px solid #d5e6dc;border-radius:10px;padding:6px;color:#3e714e}
+#btnStart{font-size:16px;padding:10px 24px}
+button:disabled{opacity:.5;cursor:default}
+#focusDiary{margin-top:18px;border:none;background:transparent;color:#227658;font-size:15px;cursor:pointer}
+.tree-item{overflow-wrap:anywhere;max-width:100%}
+@media(max-width:560px){
+  .wrap{padding:14px 9px}
+  .topbar{position:relative}
+  .card{padding:16px 10px}
+}
+.plant{width:105px;height:90px}
+.stem{transform-origin:60px 65px;transform:scale(var(--growth,.52));transition:transform 1s ease-out}
+.tree-emoji{display:none}
+.tree-emoji.resting{display:block}
+.resting+.plant{display:none}
+@media(prefers-reduced-motion:no-preference){.plant{animation:growIn .5s ease-out}@keyframes growIn{from{opacity:0;transform:translateY(5px)}}}
+</style>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="theme.css">
+</head>
+<body>
+<script src="portal.js"></script>
+<header class="topbar">
+  <div class="brand"><span>专注森林</span><span class="brand-tag">番茄钟</span></div>
+  <div class="nav-actions">
+    <a class="pill" href="桌宠.html">← 返回桌宠</a>
+    <button type="button" class="pill" data-find>查找</button>
+    <a class="pill" href="写日记.html">写日记</a>
+    <a class="pill" href="探险模式.html">日记探险</a>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="card timer-card">
+    <input id="taskInput" class="task-input" maxlength="24" placeholder="写下此刻要专注的事（如：高数复习）" value="沉下心学习一会儿">
+    <div class="presets" id="presets">
+      <button type="button" class="preset-btn on" data-min="25">25分钟专注</button>
+      <button type="button" class="preset-btn" data-min="15">15分钟轻学</button>
+      <button type="button" class="preset-btn" data-min="45">45分钟心流</button>
+      <button type="button" class="preset-btn" data-min="5">5分钟休息</button>
+      <button type="button" class="preset-btn" data-min="1">1分钟体验</button>
+    </div>
+
+    <div class="custom"><label>自定义 <input id="minutes" type="number" min="1" max="180" value="30" step="1"> 分钟</label><button class="preset-btn" id="setMinutes">设定</button></div>
+    <div class="ring-wrap">
+      <svg class="ring-svg" viewBox="0 0 248 248">
+        <circle class="ring-bg" cx="124" cy="124" r="110"></circle>
+        <circle class="ring-fg" id="ringFg" cx="124" cy="124" r="110" stroke-dasharray="691.15" stroke-dashoffset="0"></circle>
+      </svg>
+      <div class="tree-stage">
+        <div class="tree-emoji" id="treeEmoji"></div>
+        <svg class="plant" viewBox="0 0 120 100" aria-hidden="true">
+          <ellipse cx="60" cy="93" rx="32" ry="5" fill="#d4e6d8"/>
+          <g class="stem" stroke="#3d795d" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M60 70V29" fill="none"/>
+            <path fill="#acd97e" d="M60 56Q28 59 24 27Q61 27 60 56Z"/>
+            <path fill="#71c899" d="M60 41Q61 7 97 10Q96 44 60 41Z"/>
+            <path d="M60 56 41 40M60 41 79 24" fill="none"/>
+          </g>
+          <g stroke="#93573f" stroke-width="3">
+            <path d="M34 65H86L81 87Q80 93 74 93H46Q40 93 39 87Z" fill="#ef9e77"/>
+            <rect x="30" y="58" width="60" height="11" rx="4" fill="#ffc6a2"/>
+            <path d="M49 77v2m22-2v2m-15 2q4 4 8 0" stroke-linecap="round" fill="none"/>
+          </g>
+        </svg>
+        <div class="time-text" id="timeText">25:00</div>
+      </div>
+    </div>
+
+    <div class="stage-hint" id="stageHint">开始专注，陪这株小芽一起长大。</div>
+    <div class="timer-btns">
+      <button type="button" class="pill primary" id="btnStart">▶ 开始专注</button>
+      <button type="button" class="pill" id="btnPause" disabled>⏸ 暂停</button>
+      <button type="button" class="pill" id="btnGiveUp" disabled>放弃本次</button>
+    </div>
+    <button id="focusDiary" hidden>记下刚才的收获 →</button>
+  </section>
+  <section class="side-col">
+    <div class="card">
+      <div style="font-weight:700;font-size:15px;color:#2f5443">环境音</div>
+      <div class="noise-grid" id="noiseGrid">
+        <button type="button" class="noise-btn on" data-noise="none">保持安静</button>
+        <button type="button" class="noise-btn" data-noise="rain">窗外细雨</button>
+        <button type="button" class="noise-btn" data-noise="wind">林间微风</button>
+        <button type="button" class="noise-btn" data-noise="fire">暖炉轻响</button>
+      </div>
+      <div class="vol-row">
+        <span>音量</span>
+        <input type="range" id="volRange" min="0" max="100" value="35">
+        <span id="volVal">35%</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <span style="font-weight:700;font-size:15px;color:#2f5443">我的专注森林</span>
+        <button type="button" class="pill" id="btnClearForest" style="padding:4px 10px;font-size:12px">清空记录</button>
+      </div>
+      <div class="forest-stats">
+        <div class="f-stat"><b id="stTrees">0</b><span>棵小树</span></div>
+        <div class="f-stat"><b id="stMins">0</b><span>累计分钟</span></div>
+        <div class="f-stat"><b id="stToday">0</b><span>今日完成</span></div>
+      </div>
+      <div class="forest-grid" id="forestGrid"></div>
+    </div>
+
+    <div class="pet-cheer">
+      <img src="assets/pet/idle_00.png" alt="小球">
+      <div>
+        <b>小球陪学中：</b><span id="petMsg">别着急，我们一起把注意力慢慢收回来。专注结束后可以去写一篇日记哦！</span>
+      </div>
+    </div>
+  </section>
+</main>
+
+
+<script>
+(function () {
+  'use strict';
+  var KEY = 'xq.focus.v1';
+  function currentUser(){
+    try {return JSON.parse(localStorage.getItem('xq.diary.v6'))?.session || 'u_man';}catch(e){return 'u_man';}
+  }
+  var viewer=currentUser();
+  if(viewer!=='u_man') KEY+='.'+viewer;
+  var endAt=0, rest=false;
+  var note=document.getElementById('focusDiary');
+  var CIRC = 2 * Math.PI * 110;
+  var data = { trees: [] };
+  try {
+    var raw = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (raw && Array.isArray(raw.trees)) data=raw;
+  } catch (e) {}
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {}
+  }
+
+  var task=document.getElementById('taskInput');
+  function checkpoint(){
+    data.session={totalSec:totalSec, leftSec:leftSec, rest:rest, task:task.value,
+      endAt:running?endAt:0, custom:document.getElementById('setMinutes').classList.contains('on')};
+    save();
+  }
+  task.addEventListener('change',function(){if(data.session)checkpoint();});
+  var totalSec = 25 * 60, leftSec = totalSec, running = false, timer = null;
+  var ringFg = document.getElementById('ringFg');
+  var timeText = document.getElementById('timeText');
+  var treeEmoji = document.getElementById('treeEmoji');
+  var stageHint = document.getElementById('stageHint');
+  var petMsg = document.getElementById('petMsg');
+  var btnStart = document.getElementById('btnStart');
+  var btnPause = document.getElementById('btnPause');
+  var btnGiveUp = document.getElementById('btnGiveUp');
+
+  function fmt(sec) {
+    var m = Math.floor(sec / 60), s = sec % 60;
+    return (m < 10 ? '0' + m : m) + ':' + (s < 10 ? '0' + s : s);
+  }
+  function updateVisual() {
+    timeText.textContent = fmt(leftSec);
+    if(rest){treeEmoji.textContent='☕';stageHint.textContent='放松肩膀，看看窗外。';}
+    var p = totalSec > 0 ? (totalSec - leftSec) / totalSec : 0;
+    ringFg.style.strokeDashoffset = (CIRC * (1 - p)).toFixed(2);
+    treeEmoji.classList.toggle('resting',rest);
+    document.querySelector('.plant').style.setProperty('--growth',.52+.52*p);
+    if(rest)return;
+    if (p === 0) { treeEmoji.textContent = '🌰'; stageHint.textContent = '开始专注，陪这株小芽一起长大。'; }
+    else if (p < 0.25) { treeEmoji.textContent = '🌱'; stageHint.textContent = '嫩芽破土而出啦，保持专注！'; }
+    else if (p < 0.55) { treeEmoji.textContent = '🌿'; stageHint.textContent = '小树苗正在舒展叶片～'; }
+    else if (p < 0.9) { treeEmoji.textContent = '🌳'; stageHint.textContent = '枝繁叶茂！再坚持一下就要结果啦'; }
+    else { treeEmoji.textContent = '🌸'; stageHint.textContent = '即将开出治愈花朵，加油！'; }
+  }
+
+  function stopTimer() {
+    running = false;
+    if (timer) { clearInterval(timer); timer = null; }
+  }
+
+  function finishFocus() {
+    stopTimer();
+    delete data.session;
+    treeEmoji.textContent = '🌲';
+    stageHint.textContent = '太棒了！你种下了一棵新树苗！';
+    petMsg.textContent = '专注完成！真为你骄傲～要不要去「写日记」记下刚刚的收获？';
+    btnStart.disabled = false; btnStart.textContent = '▶ 再来一轮';
+    btnPause.disabled = true; btnGiveUp.disabled = true;
+    if(rest){
+      treeEmoji.textContent='☕';
+      stageHint.textContent='休息结束，准备好就开始下一轮吧。';
+      petMsg.textContent='选一段时间，继续一起学习吧。';
+      leftSec=totalSec;save();return;
+    }
+    var mins = Math.max(1, Math.round(totalSec / 60));
+    data.trees.unshift({
+      task: (document.getElementById('taskInput').value || '专注学习').trim(),
+      mins: mins,
+      ts: endAt,
+      ico: mins >= 45 ? '🌳' : (mins >= 20 ? '🌲' : '🌿')
+    });
+    save();
+    renderForest();
+    note.hidden=false;
+    var tree=data.trees[0];
+    note.onclick=function(){carryToDiary('focus',tree.task,'刚刚专注了 '+tree.mins+' 分钟，完成了「'+tree.task+'」。\n');};
+    leftSec = totalSec;
+  }
+
+  function startFocus(deadline) {
+    if (running) return;
+    if (leftSec <= 0) leftSec = totalSec;
+    running = true;note.hidden=true;
+    endAt=deadline||Date.now()+leftSec*1000;
+    if(!deadline)checkpoint();
+    btnStart.disabled = true;
+    btnPause.disabled = false;
+    btnGiveUp.disabled = false;
+    petMsg.textContent = '小球正安静地坐在桌角陪你一起学习，不打扰你哦～';
+    updateVisual();
+    timer = setInterval(function () {
+      leftSec=Math.max(0,Math.ceil((endAt-Date.now())/1000));
+      if (leftSec <= 0) {
+        leftSec = 0;
+        updateVisual();
+        finishFocus();
+      } else {
+        updateVisual();
+      }
+    }, 1000);
+  }
+  btnStart.onclick=function(){startFocus();};
+
+  btnPause.addEventListener('click', function () {
+    if (!running) return;
+    stopTimer();checkpoint();
+    btnStart.disabled = false; btnStart.textContent = rest?'继续休息':'▶ 继续专注';
+    btnPause.disabled = true;
+    petMsg.textContent = '稍微歇一口气也没关系，准备好再点继续～';
+  });
+
+  btnGiveUp.addEventListener('click', function () {
+    stopTimer();delete data.session;save();
+    leftSec = totalSec;
+    document.querySelector('.plant').style.setProperty('--growth',.52);
+    stageHint.textContent = '这次小树苗先休息了，没关系，下次再来！';
+    petMsg.textContent = '偶尔走神很正常，不要责怪自己，调整好状态再出发～';
+    btnStart.disabled = false; btnStart.textContent = '▶ 重新开始';
+    btnPause.disabled = true; btnGiveUp.disabled = true;
+    ringFg.style.strokeDashoffset = '0';
+    timeText.textContent = fmt(totalSec);
+  });
+
+  function setDuration(b,minutes) {
+    if (!btnGiveUp.disabled && !confirm('切换时长会结束这一轮，继续吗？')) return;
+    rest=b.dataset.min==='5';
+    note.hidden=true;
+    stopTimer();delete data.session;save();
+    Array.prototype.forEach.call(document.querySelectorAll('.preset-btn'), function (x) { x.classList.remove('on'); });
+    b.classList.add('on');
+    totalSec = minutes * 60;
+    leftSec = totalSec;
+    btnStart.disabled = false; btnStart.textContent = '▶ 开始专注';
+    btnPause.disabled = true; btnGiveUp.disabled = true;
+    if(rest)btnStart.textContent='开始休息';
+    updateVisual();
+  }
+  document.getElementById('presets').onclick=function(e){
+    var b=e.target.closest('[data-min]');
+    if(b)setDuration(b,+b.dataset.min);
+  };
+  document.getElementById('setMinutes').onclick=function(){
+    var input=document.getElementById('minutes');
+    input.required=true;
+    if(input.reportValidity()) setDuration(this,Number(input.value));
+  };
+
+  /* ---------- Web Audio API 离线白噪音 ---------- */
+  var actx = null, noiseNode = null, gainNode = null, filterNode = null, curNoise = 'none';
+  function stopNoise() {
+    if (noiseNode) { try { noiseNode.stop(); } catch (e) {} noiseNode.disconnect(); noiseNode = null; }
+  }
+  function startNoise(type) {
+    stopNoise();
+    curNoise = type;
+    if (type === 'none') return;
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!actx) actx = new AC();
+    if (actx.state === 'suspended') actx.resume();
+    var bufSize = actx.sampleRate * 2;
+    var buf = actx.createBuffer(1, bufSize, actx.sampleRate);
+    var out = buf.getChannelData(0);
+    var lastOut = 0;
+    for (var i = 0; i < bufSize; i++) {
+      var white = Math.random() * 2 - 1;
+      if (type === 'rain') {
+        out[i] = white * 0.25;
+      } else if (type === 'wind') {
+        lastOut = (lastOut + 0.02 * white) / 1.02;
+        out[i] = lastOut * 1.8;
+      } else {
+        lastOut = (lastOut + 0.05 * white) / 1.05;
+        out[i] = lastOut * 1.4 + (Math.random() < 0.0008 ? (Math.random() * 0.5) : 0);
+      }
+    }
+    noiseNode = actx.createBufferSource();
+    noiseNode.buffer = buf;
+    noiseNode.loop = true;
+    filterNode = actx.createBiquadFilter();
+    filterNode.type = 'lowpass';
+    filterNode.frequency.value = type === 'rain' ? 1400 : (type === 'wind' ? 520 : 760);
+    gainNode = actx.createGain();
+    gainNode.gain.value = (parseInt(document.getElementById('volRange').value, 10) / 100) * 0.45;
+    noiseNode.connect(filterNode);
+    filterNode.connect(gainNode);
+    gainNode.connect(actx.destination);
+    noiseNode.start();
+  }
+
+  document.getElementById('noiseGrid').addEventListener('click', function (e) {
+    var b = e.target.closest('.noise-btn'); if (!b) return;
+    Array.prototype.forEach.call(document.querySelectorAll('.noise-btn'), function (x) { x.classList.remove('on'); });
+    b.classList.add('on');
+    startNoise(b.getAttribute('data-noise'));
+  });
+  document.getElementById('volRange').addEventListener('input', function () {
+    document.getElementById('volVal').textContent = this.value + '%';
+    if (gainNode) gainNode.gain.value = (parseInt(this.value, 10) / 100) * 0.45;
+  });
+
+  function renderForest() {
+    var totalMins = 0, todayN = 0;
+    var now = new Date();
+    data.trees.forEach(function (t) {
+      totalMins += t.mins || 0;
+      var d = new Date(t.ts);
+      if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()) todayN++;
+    });
+    document.getElementById('stTrees').textContent = data.trees.length;
+    document.getElementById('stMins').textContent = totalMins;
+    document.getElementById('stToday').textContent = todayN;
+    var grid = document.getElementById('forestGrid');
+    if (!data.trees.length) {
+      grid.innerHTML = '<span style="font-size:12.5px;color:#738c7e;margin:auto">还没有种下小树，完成一次番茄钟就能收获第一棵树～</span>';
+    } else {
+      grid.replaceChildren();
+      data.trees.slice(0,18).forEach(function(t){
+        var item=document.createElement('span');
+        item.className='tree-item';
+        item.textContent=(t.ico||'🌲')+' '+t.task+' ('+t.mins+' 分钟)';
+        grid.appendChild(item);
+      });
+    }
+  }
+  document.getElementById('btnClearForest').addEventListener('click', function () {
+    if (!window.confirm('确定清空专注森林记录吗？')) return;
+    data.trees = [];note.hidden=true;
+    save();
+    renderForest();
+  });
+
+  function restoreSession(){
+    var session=data.session;
+    if(!session)return;
+    totalSec=session.totalSec;rest=session.rest;task.value=session.task;
+    var minutes=totalSec/60;
+    var preset=session.custom?document.getElementById('setMinutes'):document.querySelector('[data-min="'+minutes+'"]');
+    if(preset){
+      document.querySelector('.preset-btn.on').classList.remove('on');
+      preset.classList.add('on');
+      if(session.custom)document.getElementById('minutes').value=minutes;
+    }
+    leftSec=session.endAt ? Math.max(0,Math.ceil((session.endAt-Date.now())/1000)) : session.leftSec;
+    updateVisual();
+    if(!leftSec){endAt=session.endAt;finishFocus();}
+    else if(session.endAt)startFocus(session.endAt);
+    else{
+      btnGiveUp.disabled=false;
+      btnStart.textContent=rest?'继续休息':'继续专注';
+      stageHint.textContent='已暂停，准备好后继续。';
+    }
+  }
+  window.addEventListener('storage',function(e){
+    if(e.key===KEY && JSON.stringify(data)!==e.newValue) location.reload();
+  });
+  updateVisual();
+  renderForest();
+  restoreSession();
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !e.defaultPrevented) {
+      e.preventDefault();
+      if (e.target.matches('input')) e.target.blur();
+      else goHome();
+    }
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>探险模式 · 环游谜境与旅人日记</title>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="travel.css">
+</head>
+<body>
+<script src="portal.js"></script>
+<script src="journeys.js"></script>
+<header class="topbar">
+  <div class="nav-actions">
+    <a class="back-home" href="桌宠.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5 3 12l7 7M3 12h18"/></svg>返回桌宠</a>
+    <strong>日记探险</strong>
+    <button type="button" class="pill" id="previousSpot" hidden>上一站</button>
+    <button class="pill" type="button" data-find>查找</button>
+    <button class="pill destinations" type="button" data-map>切换景区</button>
+    <a class="pill" href="写日记.html">写日记</a>
+    <a class="pill more" href="专注模式.html">专注森林</a>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="stage" id="stageArea" tabindex="-1">
+    <header class="heading">
+      <div><div id="location"></div><h1 id="sceneName"></h1></div>
+      <span id="episode"></span>
+      <button type="button" class="pill" id="nextSpot">下一站 →</button>
+    </header>
+    <section id="cinema" aria-label="旅行短片">
+      <video controls playsinline preload="metadata" id="journeyFilm"></video>
+      <p id="filmError" role="alert" hidden>影片加载失败，请检查 assets/cinema 中的 MP4 文件。</p>
+      <div class="brief">
+        <div><strong>看完 16 秒短片，推理故事结局</strong><p id="brief"></p></div>
+        <div class="film-actions">
+          <button class="pill" type="button" id="startFilm">播放影片</button>
+          <button class="pill primary" type="button" id="resumeQuiz" hidden>继续推理</button>
+          <button class="pill" type="button" id="readEnding" hidden>重读故事</button>
+        </div>
+      </div>
+    </section>
+  </section>
+  <section id="allSpots">
+    <div class="shelf-title">
+      <h2>旅行地图</h2>
+      <span class="stamp-count">印章 <b id="stampCount"></b></span>
+      <input id="searchSpot" type="search" placeholder="搜索景区或旅人" aria-label="搜索景区或旅人">
+    </div>
+    <div class="grid" id="spotGrid"></div>
+    <p id="noResult" hidden>没有匹配的景区。<button class="pill" id="resetSearch" type="button">清空搜索</button></p>
+  </section>
+  <section class="fav-panel" id="favPanel">
+    <h2>我的旅人收藏 <small id="favCount"></small></h2>
+    <div class="fav-list" id="favList"></div>
+  </section>
+  <details class="earth-panel">
+    <summary>地球任务簿 · 12 关 <span id="earthMini"></span></summary>
+    <p id="earthDesc"></p>
+    <div class="earth-grid" id="earthGrid"></div>
+    <button type="button" class="pill" id="btnSyncEarth">刷新进度</button>
+    <a class="pill" href="../only地球任务簿-环游谜境/earth.html" target="_blank" rel="noopener">打开地球任务簿 ↗</a>
+  </details>
+  <button type="button" class="pill reset" id="resetAdv">重置探险进度</button>
+</main>
+<dialog id="deduction" aria-labelledby="prompt">
+  <button class="dismiss" aria-label="暂时退出推理">×</button>
+  <small id="quizStep"></small>
+  <h2 id="prompt" tabindex="-1"></h2>
+  <div id="choices"></div>
+  <p id="hint" role="status"></p>
+  <button class="pill" id="checkAgain">回看关键片段</button>
+</dialog>
+<dialog id="ending" aria-labelledby="endingTitle">
+  <button class="dismiss" aria-label="关闭故事">×</button>
+  <img id="endingCover" alt="">
+  <div class="entry-inner">
+    <small id="author"></small>
+    <h2 id="endingTitle"></h2>
+    <p id="entry" class="diary-body"></p>
+    <p id="quote" class="diary-quote"></p>
+    <section id="companion" hidden>
+      <h3 id="fromWho"></h3><p class="diary-body" id="fromBody"></p>
+      <a class="pill" id="respond">给作者留言</a>
+    </section>
+    <div class="diary-actions">
+      <button class="pill" id="like"></button>
+      <button class="pill" id="fav"></button>
+      <button class="pill" id="inspire" data-action="inspire">写下感想</button>
+      <button class="pill primary" id="onward">下一站 →</button>
+    </div>
+  </div>
+</dialog>
+<div class="modal hidden" id="inspireModal" role="dialog" aria-modal="true" aria-labelledby="inspTitleHead">
+  <div class="modal-card">
+    <h3 id="inspTitleHead">借一缕旅人的灵感</h3>
+    <p class="modal-sub">这是从旅人日记里摘出来的一张「灵感小票」。可以改一改，再带去写自己的日记。</p>
+    <div class="modal-field">
+      <label for="inspTitle">给自己的题目</label>
+      <input id="inspTitle" maxlength="40">
+    </div>
+    <div class="modal-field">
+      <label for="inspBody">开头（可修改）</label>
+      <textarea id="inspBody"></textarea>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="pill primary" id="inspOpen">带入日记草稿</button>
+      <button type="button" class="pill" id="inspCopy">只复制灵感</button>
+      <button type="button" class="pill" id="inspClose">先不写</button>
+    </div>
+  </div>
+</div>
+
+
+<script>
+(function () {
+  'use strict';
+  var KEY = 'xq.adventure.v1';
+  try {
+    var owner = JSON.parse(localStorage.getItem('xq.diary.v6'))?.session;
+    if(owner && owner!=='u_man')KEY+='.'+owner;
+  } catch(e){}
+  var EARTH_KEY = 'earth-atlas-v1';
+  // Only explicitly public stories can accompany a journey.
+  var storyId = new URLSearchParams(location.search).get('story');
+  function readStory(spot) {
+    if(!storyId)return null;
+    try {
+      var db=JSON.parse(localStorage.getItem('xq.diary.v6'));
+      var d=db.diaries.find(function(d){return d.id===storyId && d.tour===spot && d.visibility==='public';});
+      if(!d)return null;
+      return {entry:d,author:db.users.find(function(u){return u.id===d.authorId;}).name};
+    }catch(e){return null;}
+  }
+
+  var EARTH_LEVELS = [
+    { region: '雪境', title: '雪夜灯笼' },
+    { region: '极光带', title: '雪地追光' },
+    { region: '中式庭院', title: '庭院家书' },
+    { region: '摩登城市', title: '城市失物' },
+    { region: '南极', title: '企鹅观察站' },
+    { region: '秘方厨房', title: '一道失传的菜' },
+    { region: '潮汐沙滩', title: '贝壳小铺' },
+    { region: '红岩沙漠', title: '沙漠彩靶' },
+    { region: '终章', title: '地球之夜' },
+    { region: '雾林', title: '森林钟声' },
+    { region: '灯港', title: '港口快递' },
+    { region: '高地', title: '星台校准' }
+  ];
+
+  const SPOTS=JOURNEYS;
+  const state={activeId:'snow',movieStamps:{},solved:{},likes:{},favorites:{}};
+  try{
+    // Preserve old stamps, favorites and in-progress puzzles separately from movie discoveries.
+    const saved=JSON.parse(localStorage.getItem(KEY));
+    if(saved)Object.assign(state,saved);
+    state.activeId=spotById(state.activeId).id;
+  }catch{}
+  function save(){
+    try{localStorage.setItem(KEY,JSON.stringify(state));}catch{}
+  }
+  function spotById(id){return SPOTS.find(s=>s.id===id)||SPOTS[0];}
+  function currentSpot(){return spotById(state.activeId);}
+  function isDone(s){return !!state.movieStamps[s.id];}
+  function likeCount(s) { return s.likes + (state.likes[s.id] ? 1 : 0); }
+
+  /* ---------- 地球任务簿存档读取 ---------- */
+  function readEarth() {
+    var data = { stars: 0, results: {} };
+    try {
+      var raw = JSON.parse(localStorage.getItem(EARTH_KEY) || 'null');
+      if (raw) {
+        data.stars = Number(raw.stars) || 0;
+        data.results = raw.results || {};
+      }
+    } catch (e) {}
+    return data;
+  }
+  function earthStars(data, i) {
+    var v = i === 0 ? data.stars : (Number(data.results[i]) || 0);
+    return Math.max(0, Math.min(3, v || 0));
+  }
+
+  var earthData = readEarth();
+  var earthGrid = document.getElementById('earthGrid');
+  var earthDesc = document.getElementById('earthDesc');
+  var earthMini = document.getElementById('earthMini');
+
+  function renderEarth() {
+    earthData = readEarth();
+    var done = 0, totalStars = 0;
+    earthGrid.innerHTML = EARTH_LEVELS.map(function (lv, i) {
+      var st = earthStars(earthData, i);
+      if (st > 0) done++;
+      totalStars += st;
+      var stars = st ? '★'.repeat(st) + '☆'.repeat(3 - st) : '未通关';
+      return '<a class="earth-node' + (st ? ' done' : '') + '" href="../only地球任务簿-环游谜境/earth.html" target="_blank" title="打开《地球任务簿》">' +
+        '<span class="en-top"><span>' + (i + 1) + ' · ' + lv.region + '</span><span class="en-dot"></span></span>' +
+        '<b>' + lv.title + '</b><small>' + stars + '</small></a>';
+    }).join('');
+    earthDesc.textContent = done
+      ? '已同步《地球任务簿》存档：修好 ' + done + ' / 12 处任务节点，共收集 ' + totalStars + ' / 36 颗星。点击任一关可直接打开完整版。'
+      : '还没有读到《地球任务簿》的通关记录。去玩一关，回来这里就会自动同步啦～';
+    earthMini.textContent = done + ' / 12';
+  }
+
+  /* ---------- 大厅渲染 ---------- */
+  var spotGrid = document.getElementById('spotGrid');
+  var stageArea = document.getElementById('stageArea');
+
+  var stampCount = document.getElementById('stampCount');
+  var favPanel = document.getElementById('favPanel');
+  var favList = document.getElementById('favList');
+  var favCount = document.getElementById('favCount');
+
+  function renderPassport() {
+    stampCount.textContent = SPOTS.filter(isDone).length + ' / ' + SPOTS.length;
+  }
+
+  function renderFavShelf() {
+    var favs = SPOTS.filter(function (s) { return state.favorites[s.id] && isDone(s); });
+    favPanel.classList.toggle('show', !!favs.length);
+    favCount.textContent = '共 ' + favs.length + ' 篇';
+    favList.innerHTML = favs.map(function (s) {
+      return '<button type="button" class="pill" data-spot="' + s.id + '">' + s.diaryTitle + '</button>';
+    }).join('');
+  }
+
+  const byId = id => document.getElementById(id);
+  const search=byId('searchSpot');
+
+  function renderCards() {
+    const q=search.value.trim().toLowerCase();
+    const results=SPOTS.filter(s=>[s.region,s.title,s.diaryTitle,s.diaryAuthor,s.brief,s.id].join(' ').toLowerCase().includes(q));
+    byId('noResult').hidden=results.length>0;
+    spotGrid.innerHTML=results.map(s=>`
+      <button type="button" aria-pressed="${s.id===state.activeId}" class="spot-card ${isDone(s)?'done':''}" data-id="${s.id}">
+        <img src="assets/cinema/${s.id}.jpg" class="preview" alt="">
+        <span class="spot-body"><strong>${s.title}</strong><small>${s.region}</small></span>
+        <span class="badge">${isDone(s)?'已盖章':'00:16'}</span>
+      </button>`).join('');
+  }
+  search.oninput=renderCards;
+  byId('resetSearch').onclick=()=>{search.value='';renderCards();search.focus();};
+  const reduced=matchMedia('(prefers-reduced-motion:reduce)');
+  function showMap() {
+    film.pause();
+    search.focus({preventScroll:true});
+    byId('allSpots').scrollIntoView({behavior:reduced.matches?'instant':'smooth'});
+  }
+  document.querySelector('[data-map]').onclick=showMap;
+  const visited=[];
+  byId('previousSpot').onclick=()=>{if(visited.length)selectSpot(visited.pop(),true,true);};
+  byId('nextSpot').onclick=()=>selectSpot(SPOTS[(SPOTS.indexOf(currentSpot())+1)%SPOTS.length].id,true);
+  document.addEventListener('keydown',e=>{
+    if(e.defaultPrevented || document.querySelector('dialog[open]'))return;
+    if(!inspModal.classList.contains('hidden')){
+      if(e.key==='Escape'){e.preventDefault();closeInspire();}
+      return;
+    }
+    if(e.target.matches('input,textarea,button,a,summary,video') && e.key!=='Escape')return;
+    if(document.fullscreenElement)return;
+    if(e.key==='/'){e.preventDefault();showMap();}
+    if(e.key==='Escape'){
+      e.preventDefault();
+      if(document.activeElement===search || window.scrollY>200){
+        stageArea.focus({preventScroll:true});window.scrollTo(0,0);
+      }else if(visited.length)byId("previousSpot").click();else goHome();
+    }
+  });
+  const film=byId('journeyFilm'), quiz=byId('deduction'), story=byId('ending');
+  const play=byId('startFilm'), resume=byId('resumeQuiz'), book=byId('readEnding');
+  let step=0, viewed=false, roundComplete=false;
+  function updateActions(){
+    resume.hidden=!viewed||roundComplete;
+    book.hidden=!isDone(currentSpot());
+    play.textContent=film.ended?'重新观看':film.paused?'播放影片':'暂停影片';
+  }
+  function renderStage(){
+    const s=currentSpot();
+    byId('previousSpot').hidden=!visited.length;
+    byId('sceneName').textContent=s.title;
+    byId('location').textContent=s.region;
+    byId('brief').textContent=s.brief;
+    byId('episode').textContent=String(SPOTS.indexOf(s)+1).padStart(2,'0')+' / '+String(SPOTS.length).padStart(2,'0');
+    byId('filmError').hidden=true;
+    film.setAttribute('aria-label',s.title+'，16 秒探险影片');
+    film.poster='assets/cinema/'+s.id+'.jpg';
+    film.src='assets/cinema/'+s.id+'.mp4';
+    updateActions();
+  }
+  function watch(time){
+    if(time!=null)film.currentTime=time;
+    film.play().catch(err=>{if(err.name!=='AbortError')updateActions();});
+  }
+  play.onclick=()=>film.paused?watch(film.ended?0:null):film.pause();
+  film.onplay=film.onpause=updateActions;
+  film.onerror=()=>{byId('filmError').hidden=false;};
+  film.onended=async()=>{
+    const id=state.activeId;
+    viewed=true;
+    if(roundComplete){roundComplete=false;step=0;}
+    updateActions();
+    if(document.fullscreenElement===film)await document.exitFullscreen().catch(()=>{});
+    if(id===state.activeId && viewed && film.ended && !document.hidden && !document.querySelector('dialog[open]') && inspModal.classList.contains('hidden'))ask();
+  };
+  function ask(){
+    film.pause();
+    const s=currentSpot(), q=s.questions[step];
+    byId('quizStep').textContent=s.title+'  ·  推理 '+(step+1)+' / '+s.questions.length;
+    byId('prompt').textContent=q.ask;
+    byId('hint').textContent='';
+    byId('choices').replaceChildren(...q.options.map((option,i)=>{
+      const btn=document.createElement('button');
+      btn.type='button';
+      btn.textContent=option;
+      btn.onclick=()=>{
+        if(q.correct!==i){
+          btn.setAttribute('aria-invalid','true');
+          byId('hint').textContent=q.hint;
+          return;
+        }
+        step++;
+        if(step<s.questions.length){ask();return;}
+        quiz.close();
+        state.movieStamps[s.id]=true;
+        state.solved[s.id]=true;
+        roundComplete=true;
+        save();renderPassport();renderCards();renderFavShelf();updateActions();
+        reveal();
+      };
+      return btn;
+    }));
+    byId('checkAgain').onclick=()=>{quiz.close();watch(q.cue);};
+    if(!quiz.open)quiz.showModal();
+    byId('prompt').focus({preventScroll:true});
+  }
+  function reveal(){
+    const s=currentSpot();
+    if(!isDone(s))return;
+    film.pause();
+    byId('endingCover').src='assets/cinema/'+s.id+'.jpg';
+    byId('author').textContent=s.diaryAuthor+'  ·  '+s.region;
+    byId('endingTitle').textContent=s.diaryTitle;
+    byId('entry').textContent=s.diaryBody;
+    byId('quote').textContent=s.diaryQuote;
+    const extra=readStory(s.id);
+    byId('companion').hidden=!extra;
+    if(extra){
+      byId('fromWho').textContent=extra.author+' · '+(extra.entry.title||'旅行记忆');
+      byId('fromBody').textContent=extra.entry.body;
+      byId('respond').href='写日记.html?story='+encodeURIComponent(storyId)+'#public';
+    }
+    updateLikes();
+    story.showModal();
+    story.scrollTop=0;
+  }
+  function updateLikes(){
+    const s=currentSpot();
+    byId('like').textContent=(state.likes[s.id]?'已点赞 ':'点赞 ')+likeCount(s);
+    byId('fav').textContent=state.favorites[s.id]?'已收藏':'收藏';
+    byId('like').setAttribute('aria-pressed',!!state.likes[s.id]);
+    byId('fav').setAttribute('aria-pressed',!!state.favorites[s.id]);
+  }
+  for (const [id,field] of [['like','likes'],['fav','favorites']]){
+    byId(id).onclick=()=>{
+      state[field][state.activeId]=!state[field][state.activeId];
+      save();updateLikes();renderFavShelf();
+    };
+  }
+  byId('inspire').onclick=()=>{story.close();openInspire(currentSpot());};
+  byId('onward').onclick=()=>{story.close();byId('nextSpot').click();};
+  resume.onclick=ask;
+  book.onclick=reveal;
+  for(const dialog of [quiz,story]){
+    dialog.querySelector('.dismiss').onclick=()=>dialog.close();
+    dialog.addEventListener('click',e=>{
+      if(e.target!==dialog)return;
+      const r=dialog.getBoundingClientRect();
+      if(e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom)dialog.close();
+    });
+  }
+
+  function selectSpot(id,scroll,returning=false){
+    if(!returning && state.activeId!==id)visited.push(state.activeId);
+    film.pause();quiz.close();story.close();
+    state.activeId=spotById(id).id;
+    step=0;viewed=false;roundComplete=false;
+    if(location.hash!=='#'+id){
+      try {history.replaceState(null,'','#'+id);} catch(e){}
+    }
+    save();renderCards();renderStage();
+    if(scroll){
+      stageArea.focus({preventScroll:true});
+      stageArea.scrollIntoView({behavior:reduced.matches?'instant':'smooth',block:'start'});
+    }
+  }
+  spotGrid.onclick=e=>{
+    const card=e.target.closest('.spot-card');
+    if(card)selectSpot(card.dataset.id,true);
+  };
+  favList.onclick=e=>{
+    const chip=e.target.closest('[data-spot]');
+    if(!chip)return;
+    selectSpot(chip.dataset.spot,true);reveal();
+  };
+
+  /* ---------- 灵感小票 ---------- */
+  var inspModal = document.getElementById('inspireModal');
+  var inspTitle = document.getElementById('inspTitle');
+  var inspBody = document.getElementById('inspBody');
+  var inspireSpot = null;
+
+  function buildInspiration(s) {
+    var shortTitle = s.diaryTitle.replace(/^《|》$/g, '');
+    var title = '借一缕「' + s.title + '」的心情';
+    var body = '今天读到一篇旅人日记，叫《' + shortTitle + '》。\n' +
+      '里面有一句话我挺喜欢：“' + s.diaryQuote + '”\n\n' +
+      '——我也来写写自己的今天：\n';
+    return { title: title, body: body };
+  }
+
+  function openInspire(s) {
+    inspireSpot = s;
+    var insp = buildInspiration(s);
+    inspTitle.value = insp.title;
+    inspBody.value = insp.body;
+    inspModal.classList.remove('hidden');
+    setTimeout(function () { inspTitle.focus(); }, 30);
+  }
+
+  function closeInspire() { inspModal.classList.add('hidden'); book.focus(); }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).then(function () { return true; }).catch(function () { return fallbackCopy(text); });
+    }
+    return Promise.resolve(fallbackCopy(text));
+  }
+  function fallbackCopy(text) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch (e) { return false; }
+  }
+
+  function toast(text) {
+    var t = document.createElement('div');
+    t.textContent = text;
+    t.style.cssText = 'position:fixed;left:50%;bottom:34px;transform:translateX(-50%);z-index:99;background:rgba(38,58,80,.92);color:#fff;font-size:13px;padding:10px 18px;border-radius:999px;box-shadow:0 10px 24px rgba(20,40,60,.25);transition:opacity .3s;max-width:88vw;text-align:center;';
+    document.body.appendChild(t);
+    setTimeout(function () { t.style.opacity = '0'; }, 2400);
+    setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 2800);
+  }
+
+  function currentInspirationText() {
+    return inspTitle.value.trim() + '\n\n' + inspBody.value.trim();
+  }
+
+  document.getElementById('inspClose').addEventListener('click', closeInspire);
+  inspModal.addEventListener('click', function (e) { if (e.target === inspModal) closeInspire(); });
+
+  document.getElementById('inspCopy').addEventListener('click', function () {
+    copyText(currentInspirationText()).then(function (ok) {
+      toast(ok ? '灵感小票已复制，去写日记粘贴就好～' : '复制没成功，可以手动选中文字复制');
+    });
+  });
+
+  document.getElementById('inspOpen').addEventListener('click', function () {
+    if (!inspireSpot) return;
+    var title = inspTitle.value.trim();
+    var body = inspBody.value.trim();
+    carryToDiary('adventure',title,body);
+  });
+
+  byId('btnSyncEarth').onclick=()=>{renderEarth();toast('已重新读取地球任务簿进度');};
+  window.addEventListener('storage',e=>{if(e.key===EARTH_KEY)renderEarth();});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)renderEarth();});
+  byId('resetAdv').onclick=()=>{
+    if(!window.confirm('确定要清空探险模式的印章、推理进度、点赞和收藏吗？《地球任务簿》的存档不会受影响。'))return;
+    Object.assign(state,{movieStamps:{},solved:{},progress:{},foundClues:{},likes:{},favorites:{}});
+    visited.length=0;search.value='';
+    renderPassport();renderFavShelf();selectSpot('snow',true,true);
+    toast('探险进度已重置');
+  };
+  renderEarth();renderPassport();renderFavShelf();
+  const target=location.hash.slice(1);
+  if(SPOTS.some(s=>s.id===target))state.activeId=target;
+  renderStage();renderCards();save();
+  window.addEventListener('hashchange',()=> {
+    const id=location.hash.slice(1);
+    if(SPOTS.some(s=>s.id===id))selectSpot(id,true);
+  });
+
+})();
+</script>
+</body>
+</html>
