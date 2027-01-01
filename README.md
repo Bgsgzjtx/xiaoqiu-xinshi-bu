@@ -6,7 +6,10 @@
 
 ## 在线体验
 
-部署在 Render 静态站点，地址：<https://xiaoqiu-xinshi-bu.onrender.com>（若创建时改了服务名，以 Render 控制台显示的地址为准）
+- **GitHub Pages（已上线）**：<https://bgsgzjtx.github.io/xiaoqiu-xinshi-bu/>
+- **Render 静态站点**：<https://xiaoqiu-xinshi-bu.onrender.com>（在 Render 创建服务后生效；若创建时改了服务名，以 Render 控制台显示的地址为准）
+
+两个地址打开的都是本仓库 `main` 分支的同一份文件：
 
 - 打开后会自动跳转到 `心理应用/桌宠.html` 首页
 - 演示账号：小满 / 阿禾 / 小鹿，密码均为 `1234`（也可以自己注册新账号）
